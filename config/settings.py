@@ -90,7 +90,10 @@ TEMPLATES = [{
 WSGI_APPLICATION = "config.wsgi.application"
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
-if DATABASE_URL:
+# USE_SQLITE=true ignores DATABASE_URL. For hosts that auto-inject a plain
+# Postgres without PostGIS, which GeoDjango migrations cannot run on.
+USE_SQLITE = os.environ.get("USE_SQLITE", "").strip().lower() in ("1", "true", "yes", "on")
+if DATABASE_URL and not USE_SQLITE:
     import dj_database_url
     DATABASES = {
         "default": dj_database_url.config(
@@ -106,7 +109,8 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.contrib.gis.db.backends.spatialite",
-            "NAME": BASE_DIR / "db.sqlite3",
+            # SQLITE_PATH lets a persistent volume hold the DB, e.g. /app/data/db.sqlite3
+            "NAME": os.environ.get("SQLITE_PATH", "").strip() or BASE_DIR / "db.sqlite3",
         }
     }
 
