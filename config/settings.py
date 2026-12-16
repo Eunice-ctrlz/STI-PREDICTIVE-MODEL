@@ -76,7 +76,8 @@ ROOT_URLCONF = "config.urls"
 
 TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
-    "DIRS": [FRONTEND_DIR, *([FRONTEND_DIST_DIR] if FRONTEND_DIST_DIR.exists() else [])],
+    # Built app first: sti-frontend/index.html is the Vite dev page (/src/main.jsx).
+    "DIRS": [*([FRONTEND_DIST_DIR] if FRONTEND_DIST_DIR.exists() else []), FRONTEND_DIR],
     "APP_DIRS": True,
     "OPTIONS": {
         "context_processors": [
