@@ -1,11 +1,13 @@
 
 from pathlib import Path
 
+import importlib.util
 import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / 'frontend'
+FRONTEND_DIST_DIR = BASE_DIR / 'frontend_dist'
 
 # Load .env before anything below reads os.environ. Absent file is not an
 # error: every .env-backed setting has a safe default, and the ML prediction
@@ -42,12 +44,21 @@ if os.name == "nt":
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-3-pdw6z-q=*(yd&e)30e266fvq6=%0pc&wc%m-etq^q=+gj5q2'
+SECRET_KEY = os.environ.get(
+    'SECRET_KEY',
+    'django-insecure-3-pdw6z-q=*(yd&e)30e266fvq6=%0pc&wc%m-etq^q=+gj5q2',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG', 'True').strip().lower() in ('1', 'true', 'yes', 'on')
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    h.strip() for h in os.environ.get('ALLOWED_HOSTS', '').split(',') if h.strip()
+] or ['localhost', '127.0.0.1', '.mkontech.app']
+
+CSRF_TRUSTED_ORIGINS = [
+    o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()
+] or ['https://*.mkontech.app']
 
 
 # Application definition
@@ -82,6 +93,11 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    *(
+        ['whitenoise.middleware.WhiteNoiseMiddleware']
+        if importlib.util.find_spec('whitenoise')
+        else []
+    ),
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -99,7 +115,7 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [FRONTEND_DIR],
+        'DIRS': [FRONTEND_DIR, *( [FRONTEND_DIST_DIR] if FRONTEND_DIST_DIR.exists() else [] )],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -163,11 +179,20 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+if FRONTEND_DIST_DIR.exists():
+    WHITENOISE_ROOT = FRONTEND_DIST_DIR
 
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+    "https://sti.mkontech.app",
+] + [
+    o.strip() for o in os.environ.get('CORS_ALLOWED_ORIGINS', '').split(',') if o.strip()
+]
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://.*\.mkontech\.app$",
 ]
 # Media files for model artifacts
 MEDIA_URL = '/media/'
